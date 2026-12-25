@@ -9,6 +9,7 @@ Privat digitalt fotoalbum. Siden er almindelig HTML, CSS og JavaScript uden bygg
 | Fil | Indhold |
 |---|---|
 | `index.html`, `style.css` | Siden og designet |
+| `op/` | Visningssiden: samme album, men uden upload og redigering |
 | `js/app.js` | Galleri, filtre, tidslinje, mindebog, stor visning |
 | `js/upload.js`, `js/billede.js` | Uploadkø, EXIF-dato, visningskopier |
 | `js/api.js` | Login, session, database og Storage |
@@ -24,7 +25,7 @@ Privat digitalt fotoalbum. Siden er almindelig HTML, CSS og JavaScript uden bygg
 
 Grænser for forkerte koder: 5 pr. kvarter pr. netværk, 25 pr. time og 60 pr. døgn i alt. Rammes den samlede grænse, kan ingen logge ind, før den falder. Enheder, der allerede er logget ind, mærker det ikke.
 
-**Skift kode** (logger alle ud). Kør i Supabase SQL Editor:
+**Skift redigeringskode** (logger alle redigerende enheder ud). Kør i Supabase SQL Editor:
 
 ```sql
 select vilfred_privat.skift_kode('din-nye-kode');
@@ -32,12 +33,22 @@ select vilfred_privat.skift_kode('din-nye-kode');
 
 En længere kode med bogstaver er markant sikrere end seks cifre.
 
+### Visningssiden `/op`
+
+På `/op` kan man se, søge og hente billeder, men ikke uploade, rette, markere eller slette. Siden har sin egen interne bruger, og RLS afviser alle dens forsøg på at skrive. Sæt eller skift visningskoden sådan:
+
+```sql
+select vilfred_privat.skift_visningskode('en-anden-kode');
+```
+
+Del kun visningskoden med dem, der skal se med. Den afvises på den almindelige side. Redigeringskoden virker også på `/op`, men giver dér kun visning.
+
 Billeder vises med links, der udløber efter en time. Et link, som nogen har kopieret, virker altså i op til en time, også efter logout.
 
 ## Opsætning
 
-1. Kør filen i `supabase/migrations/`.
-2. Sæt koden med `skift_kode` (se ovenfor).
+1. Kør filerne i `supabase/migrations/` i rækkefølge.
+2. Sæt koderne med `skift_kode` og `skift_visningskode` (se ovenfor).
 3. Udgiv `vilfred-login` med *Verify JWT* slået **fra**. Funktionen tjekker selv adgangen.
 4. Ret `js/config.js`, hvis projektet er et andet. I `index.html` står projektets adresse også i `Content-Security-Policy`.
 5. GitHub: Settings → Pages → Deploy from a branch → `main` / root. Hver ændring på `main` udgives automatisk.

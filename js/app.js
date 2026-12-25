@@ -1,10 +1,11 @@
 import { harSession, login, logout, tjekSession, db, lager, Fejl } from './api.js';
 import { el, ikon, MD, stort, dansk, dagenEfter, antalBilleder, fylder, besked, dialog, spoerg } from './hjaelp.js';
+import { KUN_SE } from './config.js';
 import { visUpload, harVentende } from './upload.js';
 
 const app = document.getElementById('app');
 const PORTION = 60;
-const SIDER = [['', 'Alle billeder', 'billeder', 'Billeder'], ['tidslinje', 'Tidslinje', 'tid'], ['upload', 'Upload', 'plus'], ['mindebog', 'Mindebog', 'bog'], ['favoritter', 'Favoritter', 'hjerte']];
+const SIDER = [['', 'Alle billeder', 'billeder', 'Billeder'], ['tidslinje', 'Tidslinje', 'tid'], ['upload', 'Upload', 'plus'], ['mindebog', 'Mindebog', 'bog'], ['favoritter', 'Favoritter', 'hjerte']].filter((s) => !KUN_SE || s[0] !== 'upload');
 let maaneder = [], omgang = 0, lys = null, aendret = false;
 
 /* ---------- Adresse og filtre: alt ligger i adressen, så tilbage-knappen virker ---------- */
@@ -126,12 +127,12 @@ function visAlbum(main, side, f, min) {
   const md = maaneder.filter((m) => m[felt]), iAlt = md.reduce((a, m) => a + m[felt], 0), aarene = [...new Set(md.map((m) => m.aar))];
   const hoved = { '': ['Vilfred', 'En samling af små og store øjeblikke'], favoritter: ['Favoritter', 'Dem vi vender tilbage til'], mindebog: ['Mindebog', 'Billederne og historierne bag dem'] }[side];
   main.append(el('header.titel' + (side ? '' : '.stor'), null, el('div', null, el('h1', null, hoved[0]), el('p', null, hoved[1])),
-    !side && el('a.knap.fyldt', { href: '#/upload' }, ikon('plus'), 'Upload billeder')));
+    !side && !KUN_SE && el('a.knap.fyldt', { href: '#/upload' }, ikon('plus'), 'Upload billeder')));
   if (!iAlt) {
-    const t = { '': ['Albummet er klar til det første billede', 'Vælg et eller flere billeder. De lægger sig selv på plads efter den dato, de er taget.'],
+    const t = KUN_SE ? [{ '': 'Der er ingen billeder endnu', favoritter: 'Ingen favoritter endnu', mindebog: 'Ingen historier endnu' }[side], 'Kig forbi igen senere.'] : { '': ['Albummet er klar til det første billede', 'Vælg et eller flere billeder. De lægger sig selv på plads efter den dato, de er taget.'],
       favoritter: ['Ingen favoritter endnu', 'Åbn et billede, og tryk på hjertet. Så samles det her.'],
       mindebog: ['Ingen historier endnu', 'Åbn et billede, og skriv lidt om dagen. Så kan I bladre i historierne her.'] }[side];
-    return main.append(el('div.tom', null, el('h2', null, t[0]), el('p.daempet', null, t[1]), el('a.knap', { href: side ? '#/' : '#/upload' }, side ? 'Se alle billeder' : 'Upload billeder')));
+    return main.append(el('div.tom', null, el('h2', null, t[0]), el('p.daempet', null, t[1]), (side || !KUN_SE) && el('a.knap', { href: side ? '#/' : '#/upload' }, side ? 'Se alle billeder' : 'Upload billeder')));
   }
   const filter = el('section.filter', { 'aria-label': 'Find billeder' }), status = el('div.status', { role: 'status' }), ud = el('div');
   main.append(filter, status, ud);
@@ -212,7 +213,7 @@ function minde(b, aabn) {
 function visTidslinje(main, min) {
   const PR = 6, aarene = [...new Set(maaneder.map((m) => m.aar))], iAlt = maaneder.reduce((a, m) => a + m.antal, 0);
   main.append(el('header.titel', null, el('div', null, el('h1', null, 'Tidslinje'), iAlt ? el('p', null, `${antalBilleder(iAlt)}, måned for måned`) : '')));
-  if (!iAlt) return main.append(el('div.tom', null, el('h2', null, 'Tidslinjen begynder med det første billede'), el('a.knap', { href: '#/upload' }, 'Upload billeder')));
+  if (!iAlt) return main.append(el('div.tom', null, el('h2', null, 'Tidslinjen begynder med det første billede'), !KUN_SE && el('a.knap', { href: '#/upload' }, 'Upload billeder')));
   main.append(el('nav.spring', { 'aria-label': 'Spring til år' }, aarene.map((a) => el('button.chip', { type: 'button', onclick: () => document.getElementById('aar' + a).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }) }, a))));
   for (const a of aarene) {
     const md = maaneder.filter((m) => m.aar === a), krop = el('div', { style: `min-height:${md.length * 200}px` });
@@ -251,7 +252,7 @@ function visLys(liste, b, vedFlere) {
   const d = dialog('lys', '', () => { document.body.style.overflow = ''; lys = null; if (aendret) { aendret = false; if (harSession()) friskOp(); } else document.querySelector(`[data-id="${liste.alle[i]?.id}"]`)?.focus({ preventScroll: true }); });
   lys = { d, adr: location.hash };
   d.setAttribute('aria-label', 'Stor visning');
-  d.append(el('div.lysbar', null, taeller, hjerte, knap('Rediger', 'pen', ret), knap('Hent originalen', 'hent', hentOriginal), knap('Slet billedet', 'slet', slet), knap('Luk', 'luk', () => luk())), scene, tekst);
+  d.append(el('div.lysbar', null, taeller, !KUN_SE && [hjerte, knap('Rediger', 'pen', ret)], knap('Hent originalen', 'hent', hentOriginal), !KUN_SE && knap('Slet billedet', 'slet', slet), knap('Luk', 'luk', () => luk())), scene, tekst);
   document.body.style.overflow = 'hidden';
   history.pushState({ lys: true }, '');                                // telefonens tilbage-knap lukker billedet
   const luk = () => (history.state?.lys ? history.back() : d.close());
@@ -294,7 +295,7 @@ function visLys(liste, b, vedFlere) {
     hjerte.classList.toggle('til', x.is_favorite); hjerte.setAttribute('aria-pressed', String(x.is_favorite));
     tekst.replaceChildren(...[el('p.daempet', null, dansk(x.taken_at)), x.title && el('h2', null, x.title), x.description && el('p.beskrivelse', null, x.description),
       x.story && el('p.historie', null, x.story), x.notes && el('p.noter', null, x.notes),
-      !x.story && el('button.link', { type: 'button', onclick: ret }, 'Skriv historien bag billedet')].filter(Boolean));
+      !x.story && !KUN_SE && el('button.link', { type: 'button', onclick: ret }, 'Skriv historien bag billedet')].filter(Boolean));
   }
   async function hentOriginal() {
     const x = liste.alle[i];

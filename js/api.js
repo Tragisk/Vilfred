@@ -1,7 +1,8 @@
 // Lille klient til Supabase Auth, database og Storage. Ingen eksterne biblioteker.
-import { SUPABASE_URL, SUPABASE_KEY, BUCKET } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, BUCKET, KUN_SE } from './config.js';
 
-const NOEGLE = 'vilfred.session', URLS = 'vilfred.urls', LEVETID = 3600;
+// /op har sin egen session, så de to sider ikke logger hinanden ud på samme enhed.
+const NOEGLE = KUN_SE ? 'vilfred.op.session' : 'vilfred.session', URLS = KUN_SE ? 'vilfred.op.urls' : 'vilfred.urls', LEVETID = 3600;
 
 export class Fejl extends Error {
   constructor(kode, besked) { super(besked); this.kode = kode; }
@@ -37,8 +38,9 @@ const json = { 'Content-Type': 'application/json' };
 export const harSession = () => !!session;
 
 export async function login(kode) {
-  const r = await kald('/functions/v1/vilfred-login', { method: 'POST', headers: json, body: JSON.stringify({ kode }) });
+  const r = await kald('/functions/v1/vilfred-login', { method: 'POST', headers: json, body: JSON.stringify({ kode, kun_se: KUN_SE }) });
   if (r.status === 401) throw new Fejl('kode', 'Koden er ikke rigtig. Prøv igen.');
+  if (r.status === 403) throw new Fejl('kun_se', 'Den kode er kun til at se med. Åbn siden, der slutter på /op, og brug den dér.');
   if (r.status === 429) throw new Fejl('spaerret', 'Der er tastet forkert for mange gange. Vent et kvarter, og prøv igen.');
   if (!r.ok) throw new Fejl('server', 'Albummet kan ikke åbnes lige nu. Prøv igen om lidt.');
   gem(await r.json());
